@@ -1,9 +1,13 @@
 import { useState, useEffect } from "react";
+import { Turnstile } from "@marsidev/react-turnstile";
 import services from "../../data/services";
+import { supabase } from "../../lib/supabase";
 
 export default function BookingForm({ selectedService, setSelectedService }) {
   const WHATSAPP_NUMBER = "254796742028";
-  const FORMSPREE_ENDPOINT = "https://formspree.io/f/maeezrbe";
+
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileKey, setTurnstileKey] = useState(0);
 
   const [status, setStatus] = useState("idle");
   const [errorMessage, setErrorMessage] = useState("");
@@ -20,36 +24,69 @@ export default function BookingForm({ selectedService, setSelectedService }) {
     return () => clearTimeout(timer);
   }, [status]);
 
+  // Submit enquiry to the Supabase Edge Function.
   async function submit(e) {
     e.preventDefault();
 
+    if (!turnstileToken) {
+      setStatus("error");
+      setErrorMessage("Please complete the security verification.");
+      return;
+    }
+
     const form = e.currentTarget;
-    const data = new FormData(form);
+    const formData = new FormData(form);
+
+    const enquiry = {
+      name: formData.get("name"),
+      phone: formData.get("phone"),
+      email: formData.get("email"),
+      service: formData.get("service"),
+      date: formData.get("date"),
+      guests: formData.get("guests"),
+      budget: formData.get("budget"),
+      details: formData.get("details"),
+      website: formData.get("website"),
+      turnstileToken,
+    };
 
     setStatus("sending");
     setErrorMessage("");
 
     try {
-      const response = await fetch(FORMSPREE_ENDPOINT, {
-        method: "POST",
-        body: data,
-        headers: {
-          Accept: "application/json",
+      const { data, error } = await supabase.functions.invoke(
+        "submit-enquiry",
+        {
+          body: enquiry,
         },
-      });
+      );
 
-      if (!response.ok) {
+      if (error) {
+        console.error("Supabase enquiry error:", error);
         throw new Error("Unable to submit your enquiry. Please try again.");
       }
 
+      if (!data || !data.message) {
+        throw new Error(
+          data?.error || "The server did not confirm your enquiry.",
+        );
+      }
+
       setStatus("success");
+
       form.reset();
       setSelectedService("");
     } catch (error) {
+      console.error("Enquiry submission failed:", error);
+
       setStatus("error");
       setErrorMessage(
         error.message || "Something went wrong. Please try again.",
       );
+    } finally {
+      // Turnstile tokens are single-use. Refresh the widget.
+      setTurnstileToken("");
+      setTurnstileKey((previous) => previous + 1);
     }
   }
 
@@ -84,6 +121,39 @@ export default function BookingForm({ selectedService, setSelectedService }) {
 
   return (
     <form className="form" onSubmit={submit}>
+      {/* Honeypot field for basic spam detection */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          left: "-10000px",
+          width: "1px",
+          height: "1px",
+          overflow: "hidden",
+        }}
+      >
+        <label htmlFor="enquiry-website">Leave this field empty</label>
+
+        <input
+          id="enquiry-website"
+          name="website"
+          type="text"
+          tabIndex="-1"
+          autoComplete="off"
+        />
+      </div>
+
+      {/* Cloudflare Turnstile verification */}
+      <div className="field full">
+        <Turnstile
+          key={turnstileKey}
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          onSuccess={(token) => setTurnstileToken(token)}
+          onExpire={() => setTurnstileToken("")}
+          onError={() => setTurnstileToken("")}
+        />
+      </div>
+
       <div className="field">
         <label htmlFor="enquiry-name">Name *</label>
         <input id="enquiry-name" name="name" required placeholder="Full name" />
@@ -114,6 +184,7 @@ export default function BookingForm({ selectedService, setSelectedService }) {
       <div className="field">
         <label htmlFor="enquiry-service">Experience *</label>
         <select
+          id="enquiry-service"
           name="service"
           value={selectedService}
           onChange={(e) => setSelectedService(e.target.value)}
@@ -160,6 +231,7 @@ export default function BookingForm({ selectedService, setSelectedService }) {
 
       <div className="field full">
         <label htmlFor="enquiry-details">Tell us a little more</label>
+
         <textarea
           id="enquiry-details"
           name="details"
@@ -171,7 +243,7 @@ export default function BookingForm({ selectedService, setSelectedService }) {
       <button
         className="btn gold full"
         type="submit"
-        disabled={status === "sending"}
+        disabled={status === "sending" || !turnstileToken}
       >
         {status === "sending" ? "Sending enquiry..." : "Submit Enquiry ↗"}
       </button>
