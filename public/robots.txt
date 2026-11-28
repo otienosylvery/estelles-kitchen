@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://otienosylvery.github.io/estelles-kitchen/sitemap.xml
