@@ -1353,3 +1353,40 @@ textarea:focus-visible {
 .gallery-item:hover img {
   transform: scale(1.05);
 }
+
+.gallery-filters {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 38px;
+}
+
+.gallery-filters button {
+  padding: 10px 22px;
+  border: 1px solid rgba(36, 64, 47, 0.25);
+  border-radius: 30px;
+  background: transparent;
+  color: var(--green);
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.gallery-filters button:hover {
+  border-color: var(--green);
+  background: rgba(36, 64, 47, 0.07);
+}
+
+.gallery-filters button.active {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+
+.gallery-filters button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
