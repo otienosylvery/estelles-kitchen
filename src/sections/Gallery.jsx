@@ -48,7 +48,7 @@ export default function Gallery() {
             <article className="gallery-item" key={item.id}>
               <img
                 src={item.image}
-                alt={item.title}
+                alt={item.alt}
                 loading="lazy"
                 onError={(event) => {
                   event.currentTarget.style.display = "none";
